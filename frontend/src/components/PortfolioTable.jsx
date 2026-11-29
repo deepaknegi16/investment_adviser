@@ -6,6 +6,7 @@ export function Pct({ value }) {
 
 import AllocCell from "./AllocCell.jsx";
 import AllocationNote from "./AllocationNote.jsx";
+import UpdatedCell from "./UpdatedCell.jsx";
 
 export function AdviceBadge({ advice }) {
   if (!advice) return <span className="muted">—</span>;
@@ -45,6 +46,7 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
           <th>Big holders</th>
           <th>Advice</th>
           <th title="Suggested share of this basket — sized by conviction and volatility, capped for concentration">Suggested</th>
+          <th title="When this row's price was last fetched — hover a time for the trading day of the last close">Updated</th>
         </tr>
       </thead>
       <tbody>
@@ -55,7 +57,7 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
               <span className="share-symbol">{s.symbol.replace(".NS", "")}</span>
             </td>
             {s.error ? (
-              <td colSpan={8} className="muted">no data available</td>
+              <td colSpan={10} className="muted">no data available</td>
             ) : (
               <>
                 <td>{s.price?.toLocaleString("en-IN")}</td>
@@ -73,6 +75,7 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
                   why={allocation?.per_symbol?.[s.symbol]?.reason}
                   signal={allocation?.per_symbol?.[s.symbol]?.signal}
                 />
+                <UpdatedCell ts={s.updated_at} priceDate={s.price_date} />
               </>
             )}
           </tr>

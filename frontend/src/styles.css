@@ -20,7 +20,7 @@ body {
   color: var(--text);
 }
 
-.app { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+.app { max-width: 1320px; margin: 0 auto; padding: 24px 20px 60px; }
 
 .topbar {
   display: flex; align-items: center; justify-content: space-between;
@@ -38,7 +38,7 @@ body {
 
 .card {
   background: var(--panel); border: 1px solid var(--border);
-  border-radius: 12px; overflow: hidden;
+  border-radius: 12px; overflow-x: auto;
 }
 
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -402,3 +402,5 @@ button.danger { background: transparent; color: var(--red); border: 1px solid va
   line-height: 1.55; color: var(--orange);
   background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
 }
+.updated { color: var(--muted); font-size: 0.85em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.why { text-align: left; white-space: normal; min-width: 240px; }

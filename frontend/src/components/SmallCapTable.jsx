@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import UpdatedCell from "./UpdatedCell.jsx";
 
 const cr = (n) => (n == null ? "—" : `₹${Number(n).toLocaleString("en-IN")} cr`);
 const pct = (n) => (n == null ? "—" : `${n > 0 ? "+" : ""}${n}%`);
@@ -81,6 +82,7 @@ export default function SmallCapTable({ onSelect }) {
                   <th>ROE</th>
                   <th>P/E</th>
                   <th>1Y</th>
+                  <th title="When this row's price was last fetched — hover a time for the trading day of the last close">Updated</th>
                   <th style={{ textAlign: "left" }}>Why it ranks here</th>
                 </tr>
               </thead>
@@ -98,6 +100,7 @@ export default function SmallCapTable({ onSelect }) {
                     <td>{s.roe}%</td>
                     <td>{s.trailing_pe ?? "—"}</td>
                     <td className={s.ret_1y >= 0 ? "up" : "down"}>{pct(s.ret_1y)}</td>
+                    <UpdatedCell ts={s.updated_at} fallback={data.as_of} priceDate={s.price_date} />
                     <td className="why">{s.signal}</td>
                   </tr>
                 ))}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import AllocCell from "./AllocCell.jsx";
 import AllocationNote from "./AllocationNote.jsx";
+import UpdatedCell from "./UpdatedCell.jsx";
 import { AdviceBadge, Pct } from "./PortfolioTable.jsx";
 
 export default function PicksTable({ onSelect, allocation }) {
@@ -52,6 +53,7 @@ export default function PicksTable({ onSelect, allocation }) {
                   <th>1Y</th>
                   <th>Advice</th>
                   <th title="Suggested share of this basket — sized by conviction and volatility, capped for concentration">Suggested</th>
+                  <th title="When this row's price was last fetched — hover a time for the trading day of the last close">Updated</th>
                   <th style={{ textAlign: "left" }}>Why</th>
                 </tr>
               </thead>
@@ -72,6 +74,7 @@ export default function PicksTable({ onSelect, allocation }) {
                       why={allocation?.per_symbol?.[p.symbol]?.reason}
                       signal={allocation?.per_symbol?.[p.symbol]?.signal}
                     />
+                    <UpdatedCell ts={p.updated_at} fallback={data.generated_at} priceDate={p.price_date} />
                     <td style={{ textAlign: "left", whiteSpace: "normal", minWidth: 220 }}>
                       {p.rationale}
                     </td>

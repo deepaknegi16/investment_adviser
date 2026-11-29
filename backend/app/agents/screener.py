@@ -112,5 +112,7 @@ def screen_top_picks() -> Dict[str, Any]:
         pick["price"] = m.get("price")
         pick["ret_1m"] = m.get("ret_1m")
         pick["ret_1y"] = m.get("ret_1y")
+        pick["updated_at"] = m.get("updated_at")
+        pick["price_date"] = m.get("price_date")
     result["generated_at"] = dt.datetime.now().isoformat(timespec="seconds")
     return result

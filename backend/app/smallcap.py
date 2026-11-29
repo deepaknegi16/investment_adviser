@@ -150,6 +150,8 @@ def screen(limit: int = 12) -> Dict[str, Any]:
             "ann_vol": m.get("ann_vol"),
             "rsi": m.get("rsi"),
             "pct_from_high52": m.get("pct_from_high52"),
+            "updated_at": m.get("updated_at"),
+            "price_date": m.get("price_date"),
         }
         if fails:
             if len(fails) == 1:

@@ -6,6 +6,7 @@ consensus 24 h) — Yahoo data is ~15 min delayed anyway.
 """
 from __future__ import annotations
 
+import datetime as dt
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -168,7 +169,11 @@ def get_closes(symbols: List[str]) -> Dict[str, pd.Series]:
                 for part in pool.map(one, still_missing):
                     fetched.update(part)
 
+        # Stamp the fetch time on the series itself so it travels through the
+        # cache (pickle keeps .attrs) to every table that shows this price.
+        fetched_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         for sym, series in fetched.items():
+            series.attrs["fetched_at"] = fetched_at
             cache.set("hist", sym, series, PRICE_TTL)
         out.update(fetched)
     return out
@@ -250,6 +255,10 @@ def compute_metrics(closes: pd.Series) -> dict:
         "low52": round(low52, 2),
         "pct_from_high52": round((price / high52 - 1) * 100, 1) if high52 else None,
         "ann_vol": _ann_vol(closes),
+        # When this price was pulled from Yahoo (UTC ISO), and the trading day
+        # of the last close — they differ on weekends and after market hours.
+        "updated_at": closes.attrs.get("fetched_at"),
+        "price_date": str(closes.index[-1])[:10],
     }
 
 
