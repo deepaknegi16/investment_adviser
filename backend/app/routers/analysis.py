@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import fundamentals as fnd
-from .. import market_data, rag, recommend
+from .. import market_data, markets, rag, recommend
 from ..agents.analyst import analyze_stock
 from ..agents.gold_watch import is_gold_etf
 from ..agents.runner import AgentUnavailable
@@ -17,32 +17,35 @@ from ..db import AiAnalysis, WatchlistItem, get_db
 
 router = APIRouter(prefix="/api/stocks")
 
-_UNIVERSE_PATH = Path(__file__).resolve().parent.parent / "nifty100.json"
+_APP_DIR = Path(__file__).resolve().parent.parent
+_UNIVERSE_PATHS = (_APP_DIR / "nifty100.json", _APP_DIR / "us100.json")
 
 
 def _resolve_name(symbol: str, db: Session) -> str:
     item = db.get(WatchlistItem, symbol)
     if item:
         return item.name
-    try:
-        for entry in json.loads(_UNIVERSE_PATH.read_text()):
-            if entry["symbol"] == symbol:
-                return entry["name"]
-    except Exception:
-        pass
+    for path in _UNIVERSE_PATHS:
+        try:
+            for entry in json.loads(path.read_text()):
+                if entry["symbol"] == symbol:
+                    return entry["name"]
+        except Exception:
+            pass
     return symbol.replace(".NS", "")
 
 
 @router.get("/{symbol}/summary")
 def summary(symbol: str, db: Session = Depends(get_db)):
-    """Full metrics + explainable advice for any NSE symbol (watchlist or not)."""
+    """Full metrics + explainable advice for any NSE or US symbol (watchlist or not)."""
     symbol = symbol.upper()
     closes = market_data.get_closes([symbol]).get(symbol)
     if closes is None or closes.empty:
         raise HTTPException(404, f"No price data for {symbol}.")
     m = market_data.compute_metrics(closes)
     consensus = market_data.get_consensus(symbol)
-    rec = recommend.recommendation(m, consensus.get("mean"))
+    rec = recommend.recommendation(
+        m, consensus.get("mean"), markets.info(markets.market_of(symbol))["currency"])
     return {
         "symbol": symbol,
         "name": _resolve_name(symbol, db),
@@ -68,7 +71,43 @@ def fundamentals(symbol: str):
     report = recommend.fundamental_report(raw)
     report["symbol"] = symbol
     report["factors"] = recommend.fundamental_factors(report)
+    if markets.market_of(symbol) == markets.US:
+        _localise_us(report)
     return report
+
+
+def _localise_us(report: dict) -> None:
+    """The catalogue is written for NSE: rupees, crore and the Nifty. Restate
+    the few market-specific rows for a US listing, in place."""
+    for group in report.get("groups") or []:
+        for m in group.get("metrics") or []:
+            key = m.get("key")
+            if key == "market_cap_cr" and m.get("value") is not None:
+                # get_fundamentals stores market cap / 1e7; $ bn = that / 100.
+                m["value"] = round(m["value"] / 100, 1)
+                m["unit"] = "$ bn"
+                m["read"] = ("Above about $10 bn is large cap territory — generally more "
+                             "liquid, better covered and less volatile. Small caps move "
+                             "further in both directions.")
+            elif m.get("unit") == "₹":
+                m["unit"] = "$"
+            elif key == "beta":
+                m["label"] = "Beta (vs S&P 500)"
+                m["what"] = ("How much the stock moves for a 1% move in the S&P 500, "
+                             "measured over the last two years.")
+                m["read"] = "Above 1 amplifies the index in both directions; below 1 cushions it."
+    # Whatever prose is left (metric explainers, factor details) still quotes
+    # rupees; a US listing reports in dollars.
+    _swap_rupee(report)
+
+
+def _swap_rupee(node):
+    items = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ()
+    for k, v in list(items):
+        if isinstance(v, str):
+            node[k] = v.replace("₹", "$")
+        else:
+            _swap_rupee(v)
 
 
 @router.get("/fundamentals/guide")

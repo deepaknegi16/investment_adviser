@@ -74,11 +74,13 @@ def index_picks(payload: Dict[str, Any]) -> None:
         f"{p.get('rationale')} (price {p.get('price')}, 1m {p.get('ret_1m')}%, 1y {p.get('ret_1y')}%)"
         for p in payload.get("picks", [])
     ]
+    us = payload.get("market") == "US"
     text = (
-        f"AI screener top-20 NSE picks, generated {date}. "
+        f"AI screener top-20 {'US (S&P 100)' if us else 'NSE'} picks, generated {date}. "
         f"Market note: {payload.get('market_note')}\n" + "\n".join(lines)
     )
-    _index(f"picks:{date}", text, date)
+    # Separate keys so a US run never replaces the same day's NSE chunk.
+    _index(f"picks:{'US:' if us else ''}{date}", text, date)
 
 
 def _keyword_score(query: str, text: str) -> float:

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import FundamentalsPanel from "./FundamentalsPanel.jsx";
 import LineChart from "./LineChart.jsx";
 import { AdviceBadge, Pct } from "./PortfolioTable.jsx";
+import { marketOf, money } from "../market.js";
 
 const STATUS_LABEL = { green: "UPTREND", red: "DOWNTREND", orange: "MIXED" };
 
@@ -99,7 +100,7 @@ export default function StockDrawer({ share, onClose, onRemove, onWatchlistChang
             ) : (
               <>
                 <div className="price-line">
-                  ₹{details.price?.toLocaleString("en-IN")}{" "}
+                  {money(share.symbol, details.price)}{" "}
                   <span style={{ fontSize: 15 }}>
                     <Pct value={details.day_change_pct} /> today
                   </span>
@@ -160,7 +161,7 @@ export default function StockDrawer({ share, onClose, onRemove, onWatchlistChang
             </button>
           ))}
         </div>
-        {chart === null ? <div className="loading">Loading chart…</div> : <LineChart points={chart} />}
+        {chart === null ? <div className="loading">Loading chart…</div> : <LineChart points={chart} symbol={share.symbol} />}
 
         <div className="panel-grid">
           <div className="mini-panel">
@@ -181,7 +182,7 @@ export default function StockDrawer({ share, onClose, onRemove, onWatchlistChang
                 </div>
                 <div className="kv">
                   <dt>Target price</dt>
-                  <dd>{details.consensus?.target ? `₹${details.consensus.target}` : "—"}</dd>
+                  <dd>{details.consensus?.target ? money(share.symbol, details.consensus.target) : "—"}</dd>
                 </div>
               </dl>
             ) : (
@@ -221,7 +222,7 @@ export default function StockDrawer({ share, onClose, onRemove, onWatchlistChang
             <>
               {holdersData.structural && (
                 <p style={{ margin: "0 0 8px" }}>
-                  Promoters <b>{holdersData.structural.promoters_pct ?? "—"}%</b>
+                  {marketOf(share.symbol) === "US" ? "Insiders" : "Promoters"} <b>{holdersData.structural.promoters_pct ?? "—"}%</b>
                   {" · "}Institutions <b>{holdersData.structural.institutions_pct ?? "—"}%</b>
                 </p>
               )}

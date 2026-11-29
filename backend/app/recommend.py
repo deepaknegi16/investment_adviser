@@ -24,7 +24,7 @@ def status_color(m: dict) -> str:
     return "orange"
 
 
-def _technical_factors(m: dict) -> list:
+def _technical_factors(m: dict, ccy: str = "₹") -> list:
     """Each trend/momentum signal with its score contribution and explanation."""
     factors = []
     price, sma50, sma200 = m["price"], m.get("sma50"), m.get("sma200")
@@ -34,14 +34,14 @@ def _technical_factors(m: dict) -> list:
         factors.append({
             "factor": "Price vs 50-day average",
             "score": 1 if above else -1,
-            "detail": f"₹{price} is {'above' if above else 'below'} the 50-day average (₹{sma50}) — {'medium-term uptrend' if above else 'medium-term weakness'}.",
+            "detail": f"{ccy}{price} is {'above' if above else 'below'} the 50-day average ({ccy}{sma50}) — {'medium-term uptrend' if above else 'medium-term weakness'}.",
         })
     if sma200 is not None:
         above = price > sma200
         factors.append({
             "factor": "Price vs 200-day average",
             "score": 1 if above else -1,
-            "detail": f"₹{price} is {'above' if above else 'below'} the 200-day average (₹{sma200}) — {'long-term uptrend intact' if above else 'long-term downtrend'}.",
+            "detail": f"{ccy}{price} is {'above' if above else 'below'} the 200-day average ({ccy}{sma200}) — {'long-term uptrend intact' if above else 'long-term downtrend'}.",
         })
     ret_1m = m.get("ret_1m")
     if ret_1m is not None:
@@ -64,12 +64,12 @@ def _technical_factors(m: dict) -> list:
     return factors
 
 
-def recommendation(m: dict, consensus_mean: Optional[float]) -> dict:
+def recommendation(m: dict, consensus_mean: Optional[float], ccy: str = "₹") -> dict:
     """Blend technical factors with Yahoo analyst consensus (1=strong buy..5=sell).
 
     Returns the advice plus the full explainable breakdown (`logic`).
     """
-    factors = _technical_factors(m)
+    factors = _technical_factors(m, ccy)
     tech = sum(f["score"] for f in factors)
     consensus_score = 0.0
     if consensus_mean is not None:

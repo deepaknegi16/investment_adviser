@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import market_data, recommend
+from .. import market_data, markets, recommend
 from ..db import WatchlistItem, get_db
 
 router = APIRouter(prefix="/api")
@@ -16,8 +16,10 @@ class AddShare(BaseModel):
 
 
 @router.get("/watchlist")
-def get_watchlist(db: Session = Depends(get_db)):
-    items = db.query(WatchlistItem).order_by(WatchlistItem.added_at).all()
+def get_watchlist(market: str = Query(markets.IN, pattern="^(IN|US)$"),
+                  db: Session = Depends(get_db)):
+    items = [i for i in db.query(WatchlistItem).order_by(WatchlistItem.added_at).all()
+             if markets.market_of(i.symbol) == market]
     symbols = [i.symbol for i in items]
     if not symbols:
         return {"shares": []}
@@ -31,7 +33,8 @@ def get_watchlist(db: Session = Depends(get_db)):
             continue
         m = market_data.compute_metrics(closes)
         consensus = consensus_map.get(item.symbol) or {}
-        rec = recommend.recommendation(m, consensus.get("mean"))
+        rec = recommend.recommendation(
+            m, consensus.get("mean"), markets.info(markets.market_of(item.symbol))["currency"])
         shares.append({
             "symbol": item.symbol,
             "name": item.name,
@@ -57,8 +60,10 @@ def get_watchlist(db: Session = Depends(get_db)):
 @router.post("/watchlist", status_code=201)
 def add_share(body: AddShare, db: Session = Depends(get_db)):
     symbol = body.symbol.strip().upper()
-    if not symbol.endswith(".NS"):
-        raise HTTPException(400, "Only NSE symbols (ending in .NS) are supported.")
+    market = markets.market_of(symbol)
+    if not markets.is_valid_symbol(symbol, market):
+        raise HTTPException(
+            400, "Use an NSE symbol ending in .NS, or a plain US ticker such as NVDA.")
     if db.get(WatchlistItem, symbol):
         raise HTTPException(409, f"{symbol} is already in the watchlist.")
     closes = market_data.get_closes([symbol]).get(symbol)
@@ -80,7 +85,7 @@ def remove_share(symbol: str, db: Session = Depends(get_db)):
 
 
 @router.get("/search")
-def search(q: str):
+def search(q: str, market: str = Query(markets.IN, pattern="^(IN|US)$")):
     if len(q.strip()) < 2:
         return {"results": []}
-    return {"results": market_data.search_nse(q.strip())}
+    return {"results": market_data.search_symbols(q.strip(), market)}

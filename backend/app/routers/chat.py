@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import market_data, rag
+from .. import market_data, markets, rag
 from ..agents.runner import AgentUnavailable, simple_response
 from ..db import ChatLog, WatchlistItem, get_db
 
@@ -22,7 +22,8 @@ MAX_HISTORY = 8
 
 router = APIRouter(prefix="/api")
 
-SYSTEM = """You are the assistant inside a personal Indian stock (NSE) dashboard.
+SYSTEM = """You are the assistant inside a personal stock dashboard covering Indian (NSE)
+and US (NYSE/Nasdaq) shares. Indian prices are in rupees, US prices in dollars.
 Answer the user's questions using the RESEARCH CONTEXT below — it contains this
 app's own AI-generated stock research (per-stock analyses and top-20 screener runs),
 the user's uploaded knowledge files, plus a live snapshot of the user's watchlist.
@@ -61,7 +62,8 @@ def _watchlist_snapshot(db: Session) -> str:
             continue
         m = market_data.compute_metrics(closes)
         lines.append(
-            f"- {item.name} ({item.symbol}): price {m['price']}, 1w {m['ret_1w']}%, "
+            f"- {item.name} ({item.symbol}): price "
+            f"{markets.info(markets.market_of(item.symbol))['currency']}{m['price']}, 1w {m['ret_1w']}%, "
             f"1m {m['ret_1m']}%, 1y {m['ret_1y']}%, 5y {m['ret_5y']}%, RSI {m['rsi']}"
         )
     return "\n".join(lines)
@@ -71,6 +73,8 @@ def _label(c: Dict[str, Any]) -> str:
     key = c["doc_key"]
     if key.startswith("file:"):
         return key[len("file:"):].rsplit("#", 1)[0]
+    if key.startswith("picks:US:"):
+        return f"US top-20 {c['date']}"
     if key.startswith("picks:"):
         return f"top-20 {c['date']}"
     return f"{c['symbol']} ({c['date']})"

@@ -405,3 +405,12 @@ button.danger { background: transparent; color: var(--red); border: 1px solid va
 .updated { color: var(--muted); font-size: 0.85em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.why { text-align: left; white-space: normal; min-width: 240px; }
 .sc-failed { margin: 0 0 10px; }
+
+/* India / US market switch (radio buttons styled as a segmented control) */
+.market-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.market-toggle label { padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); user-select: none; }
+.market-toggle label + label { border-left: 1px solid var(--border); }
+.market-toggle label.active { background: var(--panel-2); color: inherit; }
+.market-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.market-toggle label:has(input:focus-visible) { outline: 2px solid #60a5fa; outline-offset: -2px; }
+.market-note { margin: 4px 0 16px; font-size: 13px; color: var(--muted); }

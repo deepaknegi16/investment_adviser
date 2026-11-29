@@ -7,6 +7,7 @@ export function Pct({ value }) {
 import AllocCell from "./AllocCell.jsx";
 import AllocationNote from "./AllocationNote.jsx";
 import UpdatedCell from "./UpdatedCell.jsx";
+import { MARKETS } from "../market.js";
 
 export function AdviceBadge({ advice }) {
   if (!advice) return <span className="muted">—</span>;
@@ -17,17 +18,20 @@ export function AdviceBadge({ advice }) {
 export function Ownership({ ownership }) {
   const p = ownership?.promoters_pct;
   const i = ownership?.institutions_pct;
+  const label = ownership?.insider_label || "Prom";
   if (p == null && i == null) return <span className="muted">—</span>;
   return (
-    <span className="ownership" title="Promoter and institutional holding — click the row for named big holders">
-      {p != null && <span>Prom <b>{p}%</b></span>}
+    <span className="ownership" title={`${label === "Prom" ? "Promoter" : "Insider"} and institutional holding — click the row for named big holders`}>
+      {p != null && <span>{label} <b>{p}%</b></span>}
       {p != null && i != null && <span className="muted"> · </span>}
       {i != null && <span>Inst <b>{i}%</b></span>}
     </span>
   );
 }
 
-export default function PortfolioTable({ shares, onSelect, allocation }) {
+export default function PortfolioTable({ shares, onSelect, allocation, market = "IN" }) {
+  const m = MARKETS[market];
+  const sized = market === "IN";   // suggested sizing covers the NSE basket only
   if (shares.length === 0) {
     return <div className="loading">Watchlist is empty — add a share to get started.</div>;
   }
@@ -37,7 +41,7 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
       <thead>
         <tr>
           <th>Share</th>
-          <th>Price ₹</th>
+          <th>Price {m.currency}</th>
           <th>1W</th>
           <th>1M</th>
           <th>1Y</th>
@@ -45,7 +49,7 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
           <th style={{ textAlign: "center" }}>Status</th>
           <th>Big holders</th>
           <th>Advice</th>
-          <th title="Suggested share of this basket — sized by conviction and volatility, capped for concentration">Suggested</th>
+          {sized && <th title="Suggested share of this basket — sized by conviction and volatility, capped for concentration">Suggested</th>}
           <th title="When this row's price was last fetched — hover a time for the trading day of the last close">Updated</th>
         </tr>
       </thead>
@@ -57,10 +61,10 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
               <span className="share-symbol">{s.symbol.replace(".NS", "")}</span>
             </td>
             {s.error ? (
-              <td colSpan={10} className="muted">no data available</td>
+              <td colSpan={sized ? 10 : 9} className="muted">no data available</td>
             ) : (
               <>
-                <td>{s.price?.toLocaleString("en-IN")}</td>
+                <td>{s.price?.toLocaleString(m.locale)}</td>
                 <td><Pct value={s.ret_1w} /></td>
                 <td><Pct value={s.ret_1m} /></td>
                 <td><Pct value={s.ret_1y} /></td>
@@ -70,11 +74,13 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
                 </td>
                 <td><Ownership ownership={s.consensus?.ownership} /></td>
                 <td><AdviceBadge advice={s.advice} /></td>
-                <AllocCell
-                  pct={allocation?.per_symbol?.[s.symbol]?.suggested_pct}
-                  why={allocation?.per_symbol?.[s.symbol]?.reason}
-                  signal={allocation?.per_symbol?.[s.symbol]?.signal}
-                />
+                {sized && (
+                  <AllocCell
+                    pct={allocation?.per_symbol?.[s.symbol]?.suggested_pct}
+                    why={allocation?.per_symbol?.[s.symbol]?.reason}
+                    signal={allocation?.per_symbol?.[s.symbol]?.signal}
+                  />
+                )}
                 <UpdatedCell ts={s.updated_at} priceDate={s.price_date} />
               </>
             )}
@@ -82,7 +88,7 @@ export default function PortfolioTable({ shares, onSelect, allocation }) {
         ))}
       </tbody>
     </table>
-    <AllocationNote allocation={allocation} />
+    {sized && <AllocationNote allocation={allocation} />}
     </>
   );
 }

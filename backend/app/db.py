@@ -79,6 +79,15 @@ class AiPicks(Base):
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
 
+class AiPicksUS(Base):
+    """The US Top 20, one row per day. Its own table, so everything that reads
+    AiPicks as "the NSE picks" (allocation, metrics) is untouched."""
+    __tablename__ = "ai_picks_us"
+    date = Column(String, primary_key=True)  # YYYY-MM-DD
+    payload_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+
 class RagChunk(Base):
     """A retrievable chunk of AI research for the chat's RAG index."""
 
@@ -225,6 +234,14 @@ SEED_WATCHLIST = [
     ("ITC.NS", "ITC"),
     ("LICI.NS", "LIC"),
     ("SBIN.NS", "State Bank of India"),
+    # US view (market is inferred from the missing .NS suffix).
+    ("NVDA", "Nvidia"),
+    ("DELL", "Dell Technologies"),
+    ("ANT", "Anthropic"),                         # listed on Nasdaq Nov 2026
+    ("MSFT", "Microsoft (OpenAI backer)"),        # OpenAI itself is not listed
+    ("NTAP", "NetApp"),
+    ("HPE", "Hewlett Packard Enterprise"),
+    ("P", "Everpure (formerly Pure Storage)"),   # Pure Storage renamed; was PSTG
 ]
 
 

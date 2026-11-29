@@ -1,4 +1,6 @@
-export default function LineChart({ points, width = 500, height = 160 }) {
+import { money } from "../market.js";
+
+export default function LineChart({ points, symbol = "", width = 500, height = 160 }) {
   if (!points || points.length < 2) {
     return <div className="loading">No chart data.</div>;
   }
@@ -28,7 +30,7 @@ export default function LineChart({ points, width = 500, height = 160 }) {
         {points[points.length - 1].t}
       </text>
       <text x={width - pad} y={y(max) + 4} fill="var(--muted)" fontSize="10" textAnchor="end">
-        ₹{max.toLocaleString("en-IN")}
+        {money(symbol, max)}
       </text>
     </svg>
   );

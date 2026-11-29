@@ -3,39 +3,44 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from .. import rag, smallcap
+from .. import markets, rag, smallcap
 from ..agents.runner import AgentUnavailable
 from ..agents.screener import screen_top_picks
-from ..db import AiPicks, SmallCapScreen, get_db
+from ..db import AiPicks, AiPicksUS, SmallCapScreen, get_db
 
 router = APIRouter(prefix="/api")
 
 
 @router.get("/picks")
-def picks(refresh: bool = False, db: Session = Depends(get_db)):
+def picks(
+    refresh: bool = False,
+    market: str = Query(markets.IN, pattern="^(IN|US)$"),
+    db: Session = Depends(get_db),
+):
+    Model = AiPicksUS if market == markets.US else AiPicks
     today = dt.date.today().isoformat()
     if not refresh:
-        cached = db.query(AiPicks).order_by(AiPicks.date.desc()).first()
+        cached = db.query(Model).order_by(Model.date.desc()).first()
         if cached:
             payload = json.loads(cached.payload_json)
             payload["cached"] = cached.date != today
             return payload
 
     try:
-        result = screen_top_picks()
+        result = screen_top_picks(market)
     except AgentUnavailable as e:
         raise HTTPException(503, str(e))
     except RuntimeError as e:
         raise HTTPException(502, str(e))
 
-    row = db.get(AiPicks, today)
+    row = db.get(Model, today)
     if row:
         row.payload_json = json.dumps(result)
     else:
-        db.add(AiPicks(date=today, payload_json=json.dumps(result)))
+        db.add(Model(date=today, payload_json=json.dumps(result)))
     db.commit()
     try:
         rag.index_picks(result)  # feed the chat's RAG index

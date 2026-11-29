@@ -20,7 +20,7 @@ import json
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from .. import allocation, market_data
+from .. import allocation, market_data, markets
 from ..db import AiPicks, WatchlistItem, get_db
 
 router = APIRouter(prefix="/api")
@@ -29,7 +29,11 @@ router = APIRouter(prefix="/api")
 @router.get("/allocation")
 def portfolio_allocation(db: Session = Depends(get_db)):
     """Suggested weights over the union of the watchlist and today's picks."""
-    held = {i.symbol: i.name for i in db.query(WatchlistItem).all()}
+    # India only: the basket is the NSE watchlist plus the NSE screener picks,
+    # one pot of rupees. US names are a separate view with no picks to compete
+    # against, and mixing a dollar basket into this one would size both wrongly.
+    held = {i.symbol: i.name for i in db.query(WatchlistItem).all()
+            if markets.market_of(i.symbol) == markets.IN}
 
     picks: dict = {}
     row = db.query(AiPicks).order_by(AiPicks.date.desc()).first()

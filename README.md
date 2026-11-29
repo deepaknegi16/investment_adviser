@@ -7,6 +7,12 @@ price chart, technicals, and — powered by Claude agents — a recent-news dige
 short/long-term prediction, and an AI recommendation with reasoning. A second table
 shows the AI screener's top-20 picks from the NSE large-cap universe.
 
+An **India / US** switch at the top flips the dashboard to US-listed shares: prices
+in dollars, beta against the S&P 500, "Insiders" in place of promoters, and a
+Top 20 screened from the S&P 100 (`backend/app/us100.json`). The market is read
+from the symbol (`.NS` = NSE, a plain ticker = US), so there is no schema change.
+The small/mid-cap screen and the suggested sizing stay NSE-only.
+
 > ⚠ Everything here is informational. It is **not financial advice**.
 
 ## Stack

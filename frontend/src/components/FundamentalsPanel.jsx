@@ -8,7 +8,8 @@ function Metric({ m }) {
   const [open, setOpen] = useState(false);
   const value =
     m.unit === "₹ cr" ? `₹${Number(m.value).toLocaleString("en-IN")} cr`
-    : m.unit === "₹" ? `₹${m.value}`
+    : m.unit === "$ bn" ? `$${Number(m.value).toLocaleString("en-US")} bn`
+    : m.unit === "₹" || m.unit === "$" ? `${m.unit}${m.value}`
     : `${m.value}${m.unit}`;
 
   return (

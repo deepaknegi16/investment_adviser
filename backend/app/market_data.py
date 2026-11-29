@@ -16,7 +16,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from . import cache
+from . import cache, markets
 
 PRICE_TTL = 600  # seconds
 CONSENSUS_TTL = 86400
@@ -199,8 +199,10 @@ def get_consensus(symbol: str) -> dict:
             "label": (info.get("recommendationKey") or "").replace("_", " ") or None,
             "target": round(target, 2) if target is not None else None,
             "analysts": info.get("numberOfAnalystOpinions"),
-            # Insiders ≈ promoter group for Indian listings.
+            # Insiders ≈ promoter group for Indian listings; for US listings
+            # they are officers and directors, so the UI labels them as such.
             "ownership": {
+                "insider_label": "Prom" if markets.market_of(symbol) == markets.IN else "Insiders",
                 "promoters_pct": round(insiders * 100, 1) if insiders is not None else None,
                 "institutions_pct": round(institutions * 100, 1) if institutions is not None else None,
             },
@@ -275,8 +277,13 @@ def get_chart(symbol: str, period: str) -> List[dict]:
     ]
 
 
-def search_nse(query: str) -> List[dict]:
-    """Yahoo symbol lookup, filtered to NSE (.NS) equities/ETFs."""
+def search_symbols(query: str, market: str = markets.IN) -> List[dict]:
+    """Yahoo symbol lookup, filtered to one market's equities/ETFs.
+
+    IN keeps NSE (.NS) symbols. US keeps primary US listings only — Yahoo also
+    returns the same company's Frankfurt, Munich and Mexico lines, which would
+    add a second, thinly traded copy of a stock already on the list.
+    """
     try:
         r = requests.get(
             "https://query1.finance.yahoo.com/v1/finance/search",
@@ -288,10 +295,18 @@ def search_nse(query: str) -> List[dict]:
         quotes = r.json().get("quotes", [])
     except Exception:
         return []
+    def keep(q: dict) -> bool:
+        sym = q.get("symbol", "")
+        if q.get("quoteType") not in ("EQUITY", "ETF"):
+            return False
+        if market == markets.IN:
+            return sym.endswith(".NS")
+        return q.get("exchange") in markets.US_EXCHANGES and markets.is_valid_symbol(sym, markets.US)
+
     return [
         {"symbol": q["symbol"], "name": q.get("longname") or q.get("shortname") or q["symbol"]}
         for q in quotes
-        if q.get("symbol", "").endswith(".NS")
+        if keep(q)
     ]
 
 
@@ -335,16 +350,17 @@ def _usdinr() -> Optional[float]:
     return None
 
 
-def _beta_vs_nifty(symbol: str) -> Optional[float]:
-    """Beta against the Nifty 50 over ~2 years of daily returns.
+def _beta_vs_benchmark(symbol: str) -> Optional[float]:
+    """Beta against the symbol's home index (Nifty 50 / S&P 500), ~2y daily.
 
     Yahoo's own `beta` for NSE tickers is measured against a US index, which
     produces values like -0.09 for ITC — not credible against its own market.
     We already hold the price history, so the honest number is cheap to compute.
     """
     try:
-        data = get_closes([symbol, "^NSEI"])
-        stock, index = data.get(symbol), data.get("^NSEI")
+        bench = markets.info(markets.market_of(symbol))["benchmark"]
+        data = get_closes([symbol, bench])
+        stock, index = data.get(symbol), data.get(bench)
         if stock is None or index is None:
             return None
         import numpy as np
@@ -404,7 +420,7 @@ def get_fundamentals(symbol: str) -> dict:
 
     quote_ccy = info.get("currency")
     fin_ccy = info.get("financialCurrency")
-    mixed = bool(quote_ccy and fin_ccy and quote_ccy != fin_ccy)
+    mixed = bool(quote_ccy == "INR" and fin_ccy and quote_ccy != fin_ccy)
     fx = _usdinr() if mixed else None
     repaired: List[str] = []
 
@@ -438,7 +454,7 @@ def get_fundamentals(symbol: str) -> dict:
         "current_ratio": round(info["currentRatio"], 2) if info.get("currentRatio") else None,
         "dividend_yield": round(info["dividendYield"], 2) if info.get("dividendYield") else None,
         "payout_ratio": _pct(info.get("payoutRatio")),
-        "beta": _beta_vs_nifty(symbol),
+        "beta": _beta_vs_benchmark(symbol),
         "market_cap_cr": round(market_cap / 1e7) if market_cap else None,  # 1 crore = 1e7
         "eps": round(info["trailingEps"], 2) if info.get("trailingEps") else None,
         "book_value": round(info["bookValue"], 2) if info.get("bookValue") else None,

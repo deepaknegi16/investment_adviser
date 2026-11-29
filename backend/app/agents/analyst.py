@@ -10,6 +10,7 @@ import datetime as dt
 import os
 from typing import Any, Dict
 
+from .. import markets
 from .runner import AgentUnavailable, structured_synthesis, tool_research, web_research
 from .tools import FUNCTION_DECLS, TOOL_IMPLS
 
@@ -48,15 +49,15 @@ ANALYSIS_SCHEMA: Dict[str, Any] = {
     "required": ["news", "prediction", "recommendation", "reasoning"],
 }
 
-RESEARCH_SYSTEM = """You are an equity research analyst covering the Indian stock
-market (NSE). Use the tools to build the quantitative picture for the requested
+RESEARCH_SYSTEM = """You are an equity research analyst covering the {market_desc}.
+Use the tools to build the quantitative picture for the requested
 share: current technicals and analyst consensus, plus price history where trend
 context helps. Finish with concise research notes (bullet points) covering trend,
 momentum, valuation signals, and what the analyst consensus implies. Notes only —
 no recommendation yet."""
 
-SYNTHESIS_SYSTEM = """You are an equity research analyst covering the Indian stock
-market (NSE), producing grounded analysis for a retail investor's dashboard.
+SYNTHESIS_SYSTEM = """You are an equity research analyst covering the {market_desc},
+producing grounded analysis for a retail investor's dashboard.
 
 Rules:
 - 3 to 6 news items drawn ONLY from the news findings provided, each mapped to a
@@ -67,12 +68,21 @@ Rules:
 - This is informational research, not personalized financial advice."""
 
 
+_MARKET_DESC = {
+    markets.IN: "Indian stock market (NSE)",
+    markets.US: "US stock market (NYSE and Nasdaq)",
+}
+
+
 def analyze_stock(symbol: str, name: str) -> Dict[str, Any]:
     today = dt.date.today().isoformat()
+    market = markets.market_of(symbol)
+    market_desc = _MARKET_DESC[market]
+    listing = f"{'NSE' if market == markets.IN else 'US'}: {markets.ticker(symbol)}"
 
     notes = tool_research(
         model=ANALYST_MODEL,
-        system=RESEARCH_SYSTEM,
+        system=RESEARCH_SYSTEM.format(market_desc=market_desc),
         prompt=(
             f"Build the quantitative picture for {name} (symbol {symbol}) "
             f"as of {today}."
@@ -86,7 +96,7 @@ def analyze_stock(symbol: str, name: str) -> Dict[str, Any]:
             model=ANALYST_MODEL,
             prompt=(
                 f"Find recent news (prefer the last 30 days, today is {today}) about "
-                f"{name} (NSE: {symbol.replace('.NS', '')}) — quarterly results, order "
+                f"{name} ({listing}) — quarterly results, order "
                 f"wins, regulatory events, management changes, and sector developments. "
                 f"Summarize each item with its source and date."
             ),
@@ -104,7 +114,7 @@ def analyze_stock(symbol: str, name: str) -> Dict[str, Any]:
 
     result = structured_synthesis(
         model=ANALYST_MODEL,
-        system=SYNTHESIS_SYSTEM,
+        system=SYNTHESIS_SYSTEM.format(market_desc=market_desc),
         prompt=(
             f"Produce the final analysis of {name} ({symbol}) as of {today}.\n\n"
             f"## Quantitative research notes\n{notes}\n\n"

@@ -11,6 +11,7 @@ import os
 import time
 from typing import Any, Dict
 
+from .. import markets
 from .runner import AgentUnavailable, structured_synthesis, web_research
 
 # Circuit breaker: after a quota failure, skip AI attempts for a while so the
@@ -49,12 +50,12 @@ HOLDERS_SCHEMA: Dict[str, Any] = {
     "required": ["holders", "as_of", "summary"],
 }
 
-SYSTEM = """You compile the major-shareholder picture of an NSE-listed company for a
+SYSTEM = """You compile the major-shareholder picture of a listed company (NSE or US) for a
 retail investor's dashboard, from the search findings provided.
 
 Rules:
-- 4 to 10 holders, largest and most notable first: promoter entities, LIC and
-  other insurers, big mutual funds, FIIs, and any famous individual investors
+- 4 to 10 holders, largest and most notable first: promoter or founder entities,
+  insurers, big mutual funds and asset managers, FIIs, and any famous individual investors
   ("big shots") reported to hold the stock.
 - pct_of_company is the holder's stake as a percent of the company (e.g. 4.5),
   taken from the findings — never invented. shares is the approximate share
@@ -72,17 +73,25 @@ def fetch_big_holders(symbol: str, name: str) -> Dict[str, Any]:
             "search quota exhausted — retrying automatically in a few minutes"
         )
     today = dt.date.today().isoformat()
-    nse_code = symbol.replace(".NS", "")
+    if markets.market_of(symbol) == markets.IN:
+        query = (
+            f"Latest shareholding pattern of {name} (NSE: {markets.ticker(symbol)}), today {today}: "
+            f"promoter holding percentage, FII and DII holding, largest institutional "
+            f"shareholders (LIC, mutual funds), and any well-known individual investors "
+            f"or 'super investors' holding stakes, with their percentage holdings and "
+            f"share counts. Include the quarter the data refers to."
+        )
+    else:
+        query = (
+            f"Largest shareholders of {name} (US: {markets.ticker(symbol)}), today {today}: "
+            f"top institutional holders from the latest 13F filings (Vanguard, BlackRock, "
+            f"etc.), founder and insider stakes, and any well-known investors, with their "
+            f"percentage holdings and share counts. Include the date the data refers to."
+        )
     try:
         findings, sources = web_research(
             model=HOLDERS_MODEL,
-            prompt=(
-                f"Latest shareholding pattern of {name} (NSE: {nse_code}), today {today}: "
-                f"promoter holding percentage, FII and DII holding, largest institutional "
-                f"shareholders (LIC, mutual funds), and any well-known individual investors "
-                f"or 'super investors' holding stakes, with their percentage holdings and "
-                f"share counts. Include the quarter the data refers to."
-            ),
+            prompt=query,
         )
     except AgentUnavailable:
         _down_until = time.time() + _COOLDOWN_SECONDS

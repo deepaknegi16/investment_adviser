@@ -1,4 +1,5 @@
-"""Screener Agent — top-20 picks from the Nifty 100 universe.
+"""Screener Agent — top-20 picks from a large-cap universe per market:
+the Nifty 100 for NSE, the S&P 100 for the US.
 
 Two stages keep the free-tier quota spend minimal:
 1. Deterministic pre-screen (free, no AI): momentum/trend score over the full
@@ -14,13 +15,22 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List
 
-from .. import market_data
+from .. import market_data, markets
 from .runner import structured_synthesis
 
 # Bulk ranking over pre-scored candidates: cheapest capable free-tier model.
 SCREENER_MODEL = os.environ.get("SCREENER_MODEL", "gemini-3.5-flash-lite")
 
-UNIVERSE_PATH = Path(__file__).resolve().parent.parent / "nifty100.json"
+_APP_DIR = Path(__file__).resolve().parent.parent
+# S&P 100 constituents as of 2025 (us100.json). Index membership drifts; a
+# ticker Yahoo no longer serves is simply skipped by the pre-screen.
+UNIVERSE_PATHS = {markets.IN: _APP_DIR / "nifty100.json", markets.US: _APP_DIR / "us100.json"}
+UNIVERSE_PATH = UNIVERSE_PATHS[markets.IN]  # kept for existing importers
+
+_UNIVERSE_DESC = {
+    markets.IN: ("the Indian market (NSE)", "NSE large-cap universe (Nifty 100)"),
+    markets.US: ("the US market (NYSE/Nasdaq)", "US large-cap universe (S&P 100)"),
+}
 
 PICKS_SCHEMA: Dict[str, Any] = {
     "type": "object",
@@ -44,7 +54,7 @@ PICKS_SCHEMA: Dict[str, Any] = {
     "required": ["picks", "market_note"],
 }
 
-SYSTEM = """You are an equity screener for the Indian market (NSE), selecting the 20 most
+SYSTEM = """You are an equity screener for {market_desc}, selecting the 20 most
 promising large-cap shares for a retail investor's watch table.
 
 You receive pre-screened candidates with momentum and trend metrics already computed.
@@ -59,12 +69,12 @@ Rules:
 - This is informational research, not personalized financial advice."""
 
 
-def _load_universe() -> List[dict]:
-    return json.loads(UNIVERSE_PATH.read_text())
+def _load_universe(market: str = markets.IN) -> List[dict]:
+    return json.loads(UNIVERSE_PATHS[market].read_text())
 
 
-def _prescreen(top_n: int = 30) -> List[dict]:
-    universe = _load_universe()
+def _prescreen(top_n: int = 30, market: str = markets.IN) -> List[dict]:
+    universe = _load_universe(market)
     by_symbol = {u["symbol"]: u["name"] for u in universe}
     closes_map = market_data.get_closes(list(by_symbol))
     scored = []
@@ -81,8 +91,9 @@ def _prescreen(top_n: int = 30) -> List[dict]:
     return scored[:top_n]
 
 
-def screen_top_picks() -> Dict[str, Any]:
-    candidates = _prescreen()
+def screen_top_picks(market: str = markets.IN) -> Dict[str, Any]:
+    market_desc, universe_desc = _UNIVERSE_DESC[market]
+    candidates = _prescreen(market=market)
     if len(candidates) < 20:
         raise RuntimeError("Pre-screen produced too few candidates (market data issue).")
     lines = [
@@ -94,13 +105,13 @@ def screen_top_picks() -> Dict[str, Any]:
     ]
     prompt = (
         f"Today is {dt.date.today().isoformat()}. Here are the top {len(candidates)} "
-        f"momentum/trend candidates from the NSE large-cap universe:\n\n"
+        f"momentum/trend candidates from the {universe_desc}:\n\n"
         + "\n".join(lines)
         + "\n\nSelect and rank the 20 best picks."
     )
     result = structured_synthesis(
         model=SCREENER_MODEL,
-        system=SYSTEM,
+        system=SYSTEM.format(market_desc=market_desc),
         prompt=prompt,
         schema=PICKS_SCHEMA,
         groq_fallback=True,
@@ -114,5 +125,8 @@ def screen_top_picks() -> Dict[str, Any]:
         pick["ret_1y"] = m.get("ret_1y")
         pick["updated_at"] = m.get("updated_at")
         pick["price_date"] = m.get("price_date")
+    # The model may only rank what it was given; drop anything it invented.
+    result["picks"] = [p for p in result.get("picks", []) if p.get("symbol") in metrics_by_symbol]
+    result["market"] = market
     result["generated_at"] = dt.datetime.now().isoformat(timespec="seconds")
     return result
