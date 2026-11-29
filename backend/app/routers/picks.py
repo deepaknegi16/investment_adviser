@@ -63,6 +63,30 @@ def smallcaps(refresh: bool = False, db: Session = Depends(get_db)):
             return payload
 
     result = smallcap.screen()
+    if smallcap.is_degraded(result):
+        # Never save an outage over a real screen. Serve the last good one and
+        # say why, so the user is not left with an empty table until tomorrow.
+        note = (
+            f"Rescreen failed: Yahoo returned data for only {result['n_assessed']} "
+            f"of {result['n_universe']} names, usually because it is throttling "
+            f"requests. Try again in a few minutes."
+        )
+        last = (
+            db.query(SmallCapScreen)
+            .order_by(SmallCapScreen.date.desc())
+            .first()
+        )
+        if last:
+            payload = json.loads(last.payload_json)
+            payload["cached"] = True
+            payload["as_of"] = last.date
+            payload["refresh_failed"] = note + f" Showing the screen from {last.date}."
+            return payload
+        result["cached"] = False
+        result["as_of"] = today
+        result["refresh_failed"] = note
+        return result   # nothing better to show, but do not persist it
+
     row = db.get(SmallCapScreen, today)
     if row:
         row.payload_json = json.dumps(result)

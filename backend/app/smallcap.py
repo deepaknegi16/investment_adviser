@@ -48,6 +48,17 @@ MAX_DEBT_EQUITY = 100.0
 MAX_RSI = 75.0
 MAX_EXTENSION_PCT = 40.0  # how far above the 200-day average is still a base
 
+# A screen that could assess fewer than this share of the universe is a data
+# outage, not a result. Measured 2026-11-29: a rescreen fired alongside the
+# picks refresh got throttled by Yahoo (HTTP 401s) and assessed 4 of 140 names
+# — "0 pass" — and was saved over the previous good screen, blanking the table.
+MIN_COVERAGE = 0.5
+
+
+def is_degraded(result: Dict[str, Any]) -> bool:
+    """True when too few names had data for the screen to mean anything."""
+    return result.get("n_assessed", 0) < MIN_COVERAGE * max(result.get("n_universe", 0), 1)
+
 
 def universe() -> List[Dict[str, str]]:
     return json.loads(UNIVERSE_PATH.read_text())

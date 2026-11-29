@@ -43,6 +43,7 @@ export default function SmallCapTable({ onSelect }) {
         <div className="loading">Screening 140 small &amp; mid caps…</div>
       ) : data ? (
         <>
+          {data.refresh_failed && <div className="sc-risk sc-failed">⚠ {data.refresh_failed}</div>}
           <div className="sc-summary">
             <b>{data.n_passed}</b> of {data.n_assessed} names clear every base gate
             {data.cached && <span className="muted"> · as of {data.as_of}</span>}

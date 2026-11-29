@@ -404,3 +404,4 @@ button.danger { background: transparent; color: var(--red); border: 1px solid va
 }
 .updated { color: var(--muted); font-size: 0.85em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.why { text-align: left; white-space: normal; min-width: 240px; }
+.sc-failed { margin: 0 0 10px; }
