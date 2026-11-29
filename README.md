@@ -305,9 +305,16 @@ cd backend && .venv/bin/python gold_watch_run.py --test-email
 .venv/bin/python gold_watch_run.py --digest   # always email
 .venv/bin/python gold_watch_run.py --dry-run  # research, never email
 
-# 3. Schedule it (crontab -e)
-30 9,15 * * 1-5  cd /path/to/backend && .venv/bin/python gold_watch_run.py >> gold_watch.log 2>&1
-45 18   * * 5    cd /path/to/backend && .venv/bin/python gold_watch_run.py --digest >> gold_watch.log 2>&1
+# 3. Schedule it. On macOS this uses launchd, not cron: launchd runs a job that was
+#    missed while the Mac slept as soon as it wakes. Two LaunchAgents are in
+#    ~/Library/LaunchAgents: com.goldwatch.sweep (09:30 + 15:30, Mon–Fri) and
+#    com.goldwatch.digest (Fri 18:45). Both log to backend/gold_watch.log.
+launchctl kickstart gui/$(id -u)/com.goldwatch.sweep        # run once now
+launchctl bootout gui/$(id -u)/com.goldwatch.sweep          # disable
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.goldwatch.sweep.plist  # re-enable
+# On Linux, cron is equivalent:
+# 30 9,15 * * 1-5  cd /path/to/backend && .venv/bin/python gold_watch_run.py >> gold_watch.log 2>&1
+# 45 18   * * 5    cd /path/to/backend && .venv/bin/python gold_watch_run.py --digest >> gold_watch.log 2>&1
 ```
 
 **Guardrails + eval** — the watcher runs unattended, so its output is checked
